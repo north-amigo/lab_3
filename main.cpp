@@ -1,14 +1,15 @@
 #include <iostream>
 #include <fstream>
 #include <string>
-#include <iomanip>   
+#include <iomanip>
 #include <vector>
-#include <chrono>    
-#include <cstdlib>   
+#include <chrono>
+#include <cstdlib>
 #include <locale>
-#include <codecvt>  
+#include <codecvt>
 #include <unordered_map>
 #ifdef _WIN32
+#include <windows.h>
 #endif
 using namespace std;
 
@@ -95,7 +96,7 @@ bool hasSameLetters(Text w) {
 // встречается ли первая буква слова ещё раз
 bool firstRepeats(Text w) {
     w = toLow(w);
-    if (w.empty() || !isLetter(w[0])) return false;      
+    if (w.empty() || !isLetter(w[0])) return false;
     for (size_t i = 1; i < w.length(); i++) {
         if (w[i] == w[0]) return true;
     }
@@ -121,7 +122,7 @@ Text removeChars(Text w, Text del) {
     return res;
 }
 
-// цифры -> буквы 
+// цифры -> буквы
 Text digitsToLetters(Text w) {
     for (size_t i = 0; i < w.length(); i++) {
         if (w[i] >= '1' && w[i] <= '9') {
@@ -168,9 +169,14 @@ Text removeSpaces(const Text& text) {
     bool space = false;
     for (char32_t c : text) {
         if (isSpace(c)) {
-            space = true;
+            space = !res.empty();
         } else {
-            if (space && !res.empty() && c != '.') res += ' ';
+            // Пробел перед точкой переносим за неё, если дальше есть слово
+            if (space && c == '.') {
+                res += c;
+                continue;
+            }
+            if (space && !res.empty()) res += ' ';
             res += c;
             space = false;
         }
@@ -180,6 +186,7 @@ Text removeSpaces(const Text& text) {
 
 Text removePunct(const Text& text) {
     Text res;
+    // Из серии знаков оставляем первый, начальное многоточие сохраняем
     size_t i = 0;
     while (i < text.size()) {
         char32_t c = text[i++];
@@ -239,21 +246,19 @@ Text sortKey(Text w) {
 }
 
 // 1. Обратный порядок
-void reverseWords(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "3.1. В обратном порядке:" << endl;
-    for (int i = count - 1; i >= 0; i--) {
-        cout << words[i] << " ";
+Words reverseWords(const Words& words) {
+    Words result;
+    for (size_t i = words.size(); i > 0; i--) {
+        result.push_back(words[i - 1]);
     }
-    cout << endl;
+    return result;
 }
 
 // 2. Алфавитный порядок (сортируем копию пузырьком)
-void alphabetWords(const Words& words) {
-    int count = (int)words.size();
+Words alphabetWords(const Words& words) {
     Words sorted = words;
-    for (int i = 0; i < count - 1; i++) {
-        for (int j = 0; j < count - 1 - i; j++) {
+    for (size_t i = 0; i + 1 < sorted.size(); i++) {
+        for (size_t j = 0; j < sorted.size() - 1 - i; j++) {
             if (sortKey(sorted[j]) > sortKey(sorted[j + 1])) {
                 Text tmp = sorted[j];
                 sorted[j] = sorted[j + 1];
@@ -261,178 +266,178 @@ void alphabetWords(const Words& words) {
             }
         }
     }
-    cout << endl << "3.2. В алфавитном порядке:" << endl;
-    for (int i = 0; i < count; i++) {
-        cout << sorted[i] << " ";
-    }
-    cout << endl;
+    return sorted;
 }
 
 // 3. Без цифр
-void noDigits(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "3.3. Слова без цифр:" << endl;
-    for (int i = 0; i < count; i++) {
+Words noDigits(const Words& words) {
+    Words result;
+    for (size_t i = 0; i < words.size(); i++) {
         if (!hasDigit(words[i])) {
-            cout << words[i] << " ";
+            result.push_back(words[i]);
         }
     }
-    cout << endl;
+    return result;
 }
 
 // 4. С одинаковыми буквами
-void sameLetters(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "3.4. Слова с одинаковыми буквами:" << endl;
-    for (int i = 0; i < count; i++) {
+Words sameLetters(const Words& words) {
+    Words result;
+    for (size_t i = 0; i < words.size(); i++) {
         if (hasSameLetters(words[i])) {
-            cout << words[i] << " ";
+            result.push_back(words[i]);
         }
     }
-    cout << endl;
+    return result;
 }
 
 // 5. Первая буква встречается ещё раз
-void repeatedFirst(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "3.5. Первая буква встречается ещё раз:" << endl;
-    for (int i = 0; i < count; i++) {
+Words repeatedFirst(const Words& words) {
+    Words result;
+    for (size_t i = 0; i < words.size(); i++) {
         if (firstRepeats(words[i])) {
-            cout << words[i] << " ";
+            result.push_back(words[i]);
         }
     }
-    cout << endl;
+    return result;
 }
 
 // 6. Сначала только буквы, потом только цифры, потом смесь
-void groupWords(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "3.6. Сначала буквы, потом цифры, потом смесь:" << endl;
-    for (int i = 0; i < count; i++) {          // только буквы
+Words groupWords(const Words& words) {
+    Words result;
+    for (size_t i = 0; i < words.size(); i++) {          // только буквы
         if (hasLetter(words[i]) && !hasDigit(words[i])) {
-            cout << words[i] << " ";
+            result.push_back(words[i]);
         }
     }
-    for (int i = 0; i < count; i++) {          // только цифры
+    for (size_t i = 0; i < words.size(); i++) {          // только цифры
         if (!hasLetter(words[i]) && hasDigit(words[i])) {
-            cout << words[i] << " ";
+            result.push_back(words[i]);
         }
     }
-    for (int i = 0; i < count; i++) {          // и буквы, и цифры
+    for (size_t i = 0; i < words.size(); i++) {          // и буквы, и цифры
         if (hasLetter(words[i]) && hasDigit(words[i])) {
-            cout << words[i] << " ";
+            result.push_back(words[i]);
         }
     }
-    cout << endl;
+    return result;
 }
 
 // ================= ПРЕОБРАЗОВАНИЯ =================
 
 // 1. Первая буква прописная
-void capitalWords(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "4.1. Первая буква прописная:" << endl;
-    for (int i = 0; i < count; i++) {
-        cout << firstUp(words[i]) << " ";
+Words capitalWords(const Words& words) {
+    Words result;
+    for (size_t i = 0; i < words.size(); i++) {
+        result.push_back(firstUp(words[i]));
     }
-    cout << endl;
+    return result;
 }
 
 // 2. Количество символов в каждом слове
-void wordLengths(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "4.2. Количество символов:" << endl;
-    for (int i = 0; i < count; i++) {
-        cout << words[i] << " - " << words[i].length() << endl;
+vector<size_t> wordLengths(const Words& words) {
+    vector<size_t> result;
+    for (size_t i = 0; i < words.size(); i++) {
+        result.push_back(words[i].length());
     }
+    return result;
 }
 
 // 3. Удалить заданные символы
-void deleteChars(const Words& words) {
-    int count = (int)words.size();
-    string line;
-    cout << endl << "4.3. Какие буквы/цифры удалить? ";
-    getline(cin, line);
-    Text del = converter.from_bytes(line);
-    cout << "Результат:" << endl;
-    for (int i = 0; i < count; i++) {
+Words deleteChars(const Words& words, const Text& del) {
+    Words result;
+    for (size_t i = 0; i < words.size(); i++) {
         Text res = removeChars(words[i], del);
-        if (!res.empty()) {                  
-            cout << res << " ";
+        if (!res.empty()) {
+            result.push_back(res);
         }
     }
-    cout << endl;
+    return result;
 }
 
 // 4. Цифры -> буквы
-void replaceDigits(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "4.4. Цифры заменены на буквы:" << endl;
-    for (int i = 0; i < count; i++) {
-        cout << digitsToLetters(words[i]) << " ";
+Words replaceDigits(const Words& words) {
+    Words result;
+    for (size_t i = 0; i < words.size(); i++) {
+        result.push_back(digitsToLetters(words[i]));
     }
-    cout << endl;
+    return result;
 }
 
 // 5. Цифры в конец слова
-void moveDigits(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "4.5. Цифры в конце слов:" << endl;
-    for (int i = 0; i < count; i++) {
-        cout << digitsToEnd(words[i]) << " ";
+Words moveDigits(const Words& words) {
+    Words result;
+    for (size_t i = 0; i < words.size(); i++) {
+        result.push_back(digitsToEnd(words[i]));
     }
-    cout << endl;
+    return result;
 }
 
 // 6. Вертикально
-void vertical(const Words& words) {
-    int count = (int)words.size();
-    cout << endl << "4.6. Вертикально:" << endl;
-    for (int i = 0; i < count; i++) {
-        for (int j = 0; j < (int)words[i].length(); j++) {
-            cout << Text(1, words[i][j]) << endl;
+Text vertical(const Words& words) {
+    Text result;
+    for (size_t i = 0; i < words.size(); i++) {
+        for (size_t j = 0; j < words[i].length(); j++) {
+            result += words[i][j];
+            result += '\n';
         }
-        cout << endl;                     
+        result += '\n';
     }
+    return result;
 }
 
 // 7. Две или три колонки, выравнивание по правому краю
-void columns(const Words& words) {
-    int count = (int)words.size();
-    int width = 0;
+Text columns(const Words& words) {
+    Text result;
+    size_t width = 0;
     for (const Text& w : words) {
-        if ((int)w.size() > width) width = (int)w.size();
+        if (w.size() > width) width = w.size();
     }
-    int cols;
-    if (count <= 20) {
+    size_t cols;
+    if (words.size() <= 20) {
         cols = 2;
     } else {
         cols = 3;
     }
-    cout << endl << "4.7. В " << cols << " колонки:" << endl;
-    for (int i = 0; i < count; i++) {
-        cout << string(width + 2 - words[i].size(), ' ') << words[i];
-        if ((i + 1) % cols == 0 || i == count - 1) {
-            cout << endl;                 
+    for (size_t i = 0; i < words.size(); i++) {
+        result += Text(width + 2 - words[i].size(), ' ') + words[i];
+        if ((i + 1) % cols == 0 || i + 1 == words.size()) {
+            result += '\n';
         }
+    }
+    return result;
+}
+
+void printWords(const string& title, const Words& words) {
+    cout << endl << title << endl;
+    for (const Text& word : words) {
+        cout << word << " ";
+    }
+    cout << endl;
+}
+
+void printLengths(const Words& words, const vector<size_t>& lengths) {
+    cout << endl << "4.2. Количество символов:" << endl;
+    for (size_t i = 0; i < words.size(); i++) {
+        cout << words[i] << " - " << lengths[i] << endl;
     }
 }
 
 // ================= АЛГОРИТМЫ ПОИСКА (ПУНКТ 5) =================
 
 // 1. Линейный (наивный) поиск
-vector<int> naiveSearch(const Text& t, const Text& p) {
-    vector<int> res;
-    int n = t.length();
-    int m = p.length();
+vector<size_t> naiveSearch(const Text& t, const Text& p) {
+    vector<size_t> res;
+    size_t n = t.length();
+    size_t m = p.length();
     if (m == 0 || m > n) return res;
 
-    for (int i = 0; i <= n - m; i++) {      
-        int j = 0;
-        while (j < m && t[i + j] == p[j]) { 
+    for (size_t i = 0; i <= n - m; i++) {
+        size_t j = 0;
+        while (j < m && t[i + j] == p[j]) {
             j++;
         }
-        if (j == m) {                      
+        if (j == m) {
             res.push_back(i);
         }
     }
@@ -440,17 +445,17 @@ vector<int> naiveSearch(const Text& t, const Text& p) {
 }
 
 // 2. КМП (Кнут-Моррис-Пратт)
-vector<int> kmpSearch(const Text& t, const Text& p) {
-    vector<int> res;
-    int n = t.length();
-    int m = p.length();
+vector<size_t> kmpSearch(const Text& t, const Text& p) {
+    vector<size_t> res;
+    size_t n = t.length();
+    size_t m = p.length();
     if (m == 0 || m > n) return res;
 
     // префикс-функция: pi[i] = длина самого длинного префикса образца
 
-    vector<int> pi(m, 0);
-    for (int i = 1; i < m; i++) {
-        int k = pi[i - 1];
+    vector<size_t> pi(m, 0);
+    for (size_t i = 1; i < m; i++) {
+        size_t k = pi[i - 1];
         while (k > 0 && p[i] != p[k]) {
             k = pi[k - 1];
         }
@@ -459,88 +464,90 @@ vector<int> kmpSearch(const Text& t, const Text& p) {
         }
         pi[i] = k;
     }
-  
-    int k = 0;                             
-    for (int i = 0; i < n; i++) {
+
+    size_t k = 0;
+    for (size_t i = 0; i < n; i++) {
         while (k > 0 && t[i] != p[k]) {
-            k = pi[k - 1];                 
+            k = pi[k - 1];
         }
         if (t[i] == p[k]) {
             k++;
         }
-        if (k == m) {                       
-            res.push_back(i - m + 1);
+        if (k == m) {
+            res.push_back(i + 1 - m);
             k = pi[k - 1];
         }
     }
     return res;
 }
 
-// 3. Бойер-Мур 
-vector<int> bmSearch(const Text& t, const Text& p) {
-    vector<int> res;
-    int n = t.length();
-    int m = p.length();
+// 3. Бойер-Мур
+vector<size_t> bmSearch(const Text& t, const Text& p) {
+    vector<size_t> res;
+    size_t n = t.length();
+    size_t m = p.length();
     if (m == 0 || m > n) return res;
 
-
-    unordered_map<char32_t, int> last;
-    for (int i = 0; i < m; i++) {
-        last[p[i]] = i;
+    // Храним позицию плюс один, ноль означает отсутствие символа
+    unordered_map<char32_t, size_t> last;
+    for (size_t i = 0; i < m; i++) {
+        last[p[i]] = i + 1;
     }
 
-    int s = 0;                              
+    size_t s = 0;
     while (s <= n - m) {
-        int j = m - 1;                      
-        while (j >= 0 && p[j] == t[s + j]) {
+        size_t j = m;
+        while (j > 0 && p[j - 1] == t[s + j - 1]) {
             j--;
         }
-        if (j < 0) {                      
+        if (j == 0) {
             res.push_back(s);
-            s++;
+            if (s == n - m) break;
+            // После совпадения смотрим на следующий символ текста
+            char32_t c = t[s + m];
+            size_t pos = last.count(c) ? last[c] : 0;
+            s += m + 1 - pos;
         } else {
-            char32_t c = t[s + j];
-            int pos = last.count(c) ? last[c] : -1;
-            int shift = j - pos;
-            if (shift < 1) shift = 1;       
-            s += shift;
+            char32_t c = t[s + j - 1];
+            size_t pos = last.count(c) ? last[c] : 0;
+            s += (j > pos ? j - pos : 1);
         }
     }
     return res;
 }
 
-
-void printPositions(string name, const vector<int>& r) {
+void printPositions(string name, const vector<size_t>& r) {
     cout << name << " (" << r.size() << " шт.): ";
-    for (int i = 0; i < (int)r.size(); i++) {
+    for (size_t i = 0; i < r.size(); i++) {
         cout << r[i] << " ";
     }
     cout << endl;
 }
 
-
-Text makeText(int n, int alphabet) {
-    Text s = U"";
-    for (int i = 0; i < n; i++) {
+Text makeText(size_t n, size_t alphabet) {
+    Text s;
+    s.reserve(n);
+    for (size_t i = 0; i < n; i++) {
         s += (char32_t)('a' + rand() % alphabet);
     }
     return s;
 }
 
+const size_t RUNS = 5;
+const unsigned SEED = 42;
+using Search = vector<size_t> (*)(const Text&, const Text&);
 
-using Search = vector<int> (*)(const Text&, const Text&);
-
-double measure(Search search, const Text& t, const Text& p, vector<int>& res) {
+double measure(Search search, const Text& t, const Text& p, vector<size_t>& res) {
     auto start = chrono::steady_clock::now();
-    for (int i = 0; i < 5; i++) {
+    for (size_t i = 0; i < RUNS; i++) {
         res = search(t, p);
     }
     auto finish = chrono::steady_clock::now();
-    return chrono::duration<double, milli>(finish - start).count() / 5;
+    return chrono::duration<double, milli>(finish - start).count() / RUNS;
 }
 
 void compare(const Text& t, const Text& p) {
-    vector<int> r1, r2, r3;
+    vector<size_t> r1, r2, r3;
     double ms1 = measure(naiveSearch, t, p, r1);
     double ms2 = measure(kmpSearch, t, p, r2);
     double ms3 = measure(bmSearch, t, p, r3);
@@ -555,13 +562,14 @@ void compare(const Text& t, const Text& p) {
 }
 
 void speedTest() {
-    cout << "Среднее за 5 запусков, мс" << endl;
+    srand(SEED);
+    cout << "Среднее за " << RUNS << " запусков, мс. Seed = " << SEED << endl;
     cout << "    Текст  Образец   Линейный        КМП        Б-М   Найдено   Позиции" << endl;
-    int textSizes[] = {1000, 100000, 1000000};
-    int patSizes[] = {3, 5, 10, 20, 100};
-    for (int n : textSizes) {
+    size_t textSizes[] = {1000, 100000, 1000000};
+    size_t patSizes[] = {3, 5, 10, 20, 100};
+    for (size_t n : textSizes) {
         Text t = makeText(n, 26);
-        for (int m : patSizes) {
+        for (size_t m : patSizes) {
             Text p = t.substr((n - m) / 2, m);
             compare(t, p);
         }
@@ -580,9 +588,9 @@ void findText(const Text& clean) {
         cout << "Пустой образец" << endl;
         return;
     }
-    vector<int> r1 = naiveSearch(clean, sub);
-    vector<int> r2 = kmpSearch(clean, sub);
-    vector<int> r3 = bmSearch(clean, sub);
+    vector<size_t> r1 = naiveSearch(clean, sub);
+    vector<size_t> r2 = kmpSearch(clean, sub);
+    vector<size_t> r3 = bmSearch(clean, sub);
 
     cout << "Позиции считаются с нуля" << endl;
     printPositions("Линейный  ", r1);
@@ -597,32 +605,33 @@ void findText(const Text& clean) {
 
 }
 
-// ИДЗ №7 ПАЛИНДРОМ 
+// ИДЗ №7 ПАЛИНДРОМ
 
 bool isPalindrome(Text s) {
-    int left = 0;                    
-    int right = (int)s.length() - 1;      
+    int left = 0;
+    int right = (int)s.length() - 1;
 
     while (left < right) {
-        if (!isLetter(s[left])) {    
+        if (!isLetter(s[left])) {
             left++;
             continue;
         }
-        if (!isLetter(s[right])) {    
+        if (!isLetter(s[right])) {
             right--;
             continue;
         }
         if (lowerLetter(s[left]) != lowerLetter(s[right])) {
-            return false;            
+            return false;
         }
         left++;
         right--;
     }
-    return true;                     
+    return true;
 }
 
 // ================= MAIN =================
 
+#ifndef WORD_TESTS
 int main() {
 #ifdef _WIN32
     SetConsoleCP(CP_UTF8);
@@ -679,12 +688,12 @@ int main() {
                         cout << "Такого пункта нет" << endl;
                         continue;
                     }
-                    if (task == "0" || task == "1") reverseWords(words);
-                    if (task == "0" || task == "2") alphabetWords(words);
-                    if (task == "0" || task == "3") noDigits(words);
-                    if (task == "0" || task == "4") sameLetters(words);
-                    if (task == "0" || task == "5") repeatedFirst(words);
-                    if (task == "0" || task == "6") groupWords(words);
+                    if (task == "0" || task == "1") printWords("3.1. В обратном порядке:", reverseWords(words));
+                    if (task == "0" || task == "2") printWords("3.2. В алфавитном порядке:", alphabetWords(words));
+                    if (task == "0" || task == "3") printWords("3.3. Слова без цифр:", noDigits(words));
+                    if (task == "0" || task == "4") printWords("3.4. Слова с одинаковыми буквами:", sameLetters(words));
+                    if (task == "0" || task == "5") printWords("3.5. Первая буква встречается ещё раз:", repeatedFirst(words));
+                    if (task == "0" || task == "6") printWords("3.6. Сначала буквы, потом цифры, потом смесь:", groupWords(words));
                 } else {
                     cout << "1 - Заглавная буква, 2 - Длины, 3 - Удалить символы" << endl;
                     cout << "4 - Цифры в буквы, 5 - Цифры в конец, 6 - Вертикально" << endl;
@@ -694,13 +703,17 @@ int main() {
                         cout << "Такого пункта нет" << endl;
                         continue;
                     }
-                    if (task == "0" || task == "1") capitalWords(words);
-                    if (task == "0" || task == "2") wordLengths(words);
-                    if (task == "0" || task == "3") deleteChars(words);
-                    if (task == "0" || task == "4") replaceDigits(words);
-                    if (task == "0" || task == "5") moveDigits(words);
-                    if (task == "0" || task == "6") vertical(words);
-                    if (task == "0" || task == "7") columns(words);
+                    if (task == "0" || task == "1") printWords("4.1. Первая буква прописная:", capitalWords(words));
+                    if (task == "0" || task == "2") printLengths(words, wordLengths(words));
+                    if (task == "0" || task == "3") {
+                        cout << endl << "4.3. Какие буквы/цифры удалить? ";
+                        getline(cin, line);
+                        printWords("Результат:", deleteChars(words, converter.from_bytes(line)));
+                    }
+                    if (task == "0" || task == "4") printWords("4.4. Цифры заменены на буквы:", replaceDigits(words));
+                    if (task == "0" || task == "5") printWords("4.5. Цифры в конце слов:", moveDigits(words));
+                    if (task == "0" || task == "6") cout << endl << "4.6. Вертикально:" << endl << vertical(words);
+                    if (task == "0" || task == "7") cout << endl << "4.7. По колонкам:" << endl << columns(words);
                 }
             }
         } catch (const range_error&) {
@@ -709,3 +722,4 @@ int main() {
     }
     return 0;
 }
+#endif
