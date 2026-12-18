@@ -5,56 +5,42 @@
 #include <vector>
 #include <chrono>
 #include <cstdlib>
-#include <locale>
-#include <codecvt>
 #include <unordered_map>
-#ifdef _WIN32
-#include <windows.h>
-#endif
 using namespace std;
 
-using Text = u32string;
+using Text = string;
 using Words = vector<Text>;
-wstring_convert<codecvt_utf8<char32_t>, char32_t> converter;
-
-ostream& operator<<(ostream& out, const Text& s) {
-    return out << converter.to_bytes(s);
-}
 
 // ================= СЛУЖЕБНОЕ =================
 
-bool isDigit(char32_t c) {
+bool isDigit(char c) {
     return c >= '0' && c <= '9';
 }
 
-bool isSmall(char32_t c) {
-    return (c >= 'a' && c <= 'z') || (c >= U'а' && c <= U'я') || c == U'ё';
+bool isSmall(char c) {
+    return c >= 'a' && c <= 'z';
 }
 
-char32_t lowerLetter(char32_t c) {
+char lowerLetter(char c) {
     if (c >= 'A' && c <= 'Z') return c - 'A' + 'a';
-    if (c >= U'А' && c <= U'Я') return c - U'А' + U'а';
-    if (c == U'Ё') return U'ё';
     return c;
 }
 
-char32_t upperLetter(char32_t c) {
+char upperLetter(char c) {
     if (c >= 'a' && c <= 'z') return c - 'a' + 'A';
-    if (c >= U'а' && c <= U'я') return c - U'а' + U'А';
-    if (c == U'ё') return U'Ё';
     return c;
 }
 
-bool isLetter(char32_t c) {
+bool isLetter(char c) {
     return isSmall(lowerLetter(c));
 }
 
-bool isSpace(char32_t c) {
-    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0xA0;
+bool isSpace(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
-bool isPunct(char32_t c) {
-    static const Text signs = U".,;:!?-–—…";
+bool isPunct(char c) {
+    static const Text signs = ".,;:!?-–—…";
     return signs.find(c) != Text::npos;
 }
 
@@ -112,9 +98,9 @@ Text firstUp(Text w) {
 // удалить из слова все символы, которые есть в строке del
 Text removeChars(Text w, Text del) {
     del = toLow(del);
-    Text res = U"";
+    Text res = "";
     for (size_t i = 0; i < w.length(); i++) {
-        char32_t c = lowerLetter(w[i]);
+        char c = lowerLetter(w[i]);
         if (del.find(c) == Text::npos) {   // символа нет в del - оставляем
             res += w[i];
         }
@@ -134,8 +120,8 @@ Text digitsToLetters(Text w) {
 
 // все цифры в конец слова
 Text digitsToEnd(Text w) {
-    Text others = U"";
-    Text digits = U"";
+    Text others = "";
+    Text digits = "";
     for (size_t i = 0; i < w.length(); i++) {
         if (isDigit(w[i])) {
             digits += w[i];
@@ -152,10 +138,8 @@ Text readText(istream& input) {
     string line;
     Text text;
     while (getline(input, line)) {
-        Text part = converter.from_bytes(line);
-        if (!part.empty() && part[0] == 0xFEFF) part.erase(0, 1);
         if (!text.empty()) text += ' ';
-        text += part;
+        text += line;
         // Одна точка в конце строки завершает ввод, многоточие оставляем
         size_t end = text.size();
         while (end > 0 && isSpace(text[end - 1])) end--;
@@ -167,7 +151,7 @@ Text readText(istream& input) {
 Text removeSpaces(const Text& text) {
     Text res;
     bool space = false;
-    for (char32_t c : text) {
+    for (char c : text) {
         if (isSpace(c)) {
             space = !res.empty();
         } else {
@@ -189,11 +173,11 @@ Text removePunct(const Text& text) {
     // Из серии знаков оставляем первый, начальное многоточие сохраняем
     size_t i = 0;
     while (i < text.size()) {
-        char32_t c = text[i++];
+        char c = text[i++];
         res += c;
         if (!isPunct(c)) continue;
         if (c == '.' && i + 1 < text.size() && text[i] == '.' && text[i + 1] == '.') {
-            res += U"..";
+            res += "..";
         }
         while (i < text.size() && isPunct(text[i])) i++;
     }
@@ -204,7 +188,7 @@ Text removePunct(const Text& text) {
 Text fixCase(Text text) {
     bool startOfWord = true;
     bool fixWord = false;
-    for (char32_t& c : text) {
+    for (char& c : text) {
         if (!isLetter(c) && !isDigit(c)) {
             startOfWord = true;
         } else if (startOfWord) {
@@ -222,7 +206,7 @@ Text fixCase(Text text) {
 Words getWords(const Text& text) {
     Words words;
     Text word;
-    for (char32_t c : text) {
+    for (char c : text) {
         if (isLetter(c) || isDigit(c)) {
             word += c;
         } else if (!word.empty()) {
@@ -237,12 +221,7 @@ Words getWords(const Text& text) {
 // ================= ВЫБОРКИ =================
 
 Text sortKey(Text w) {
-    w = toLow(w);
-    for (char32_t& c : w) {
-        if (c == U'ё') c = U'ж';
-        else if (c >= U'ж' && c <= U'я') c++;
-    }
-    return w;
+    return toLow(w);
 }
 
 // 1. Обратный порядок
@@ -489,7 +468,7 @@ vector<size_t> bmSearch(const Text& t, const Text& p) {
     if (m == 0 || m > n) return res;
 
     // Храним позицию плюс один, ноль означает отсутствие символа
-    unordered_map<char32_t, size_t> last;
+    unordered_map<char, size_t> last;
     for (size_t i = 0; i < m; i++) {
         last[p[i]] = i + 1;
     }
@@ -504,11 +483,11 @@ vector<size_t> bmSearch(const Text& t, const Text& p) {
             res.push_back(s);
             if (s == n - m) break;
             // После совпадения смотрим на следующий символ текста
-            char32_t c = t[s + m];
+            char c = t[s + m];
             size_t pos = last.count(c) ? last[c] : 0;
             s += m + 1 - pos;
         } else {
-            char32_t c = t[s + j - 1];
+            char c = t[s + j - 1];
             size_t pos = last.count(c) ? last[c] : 0;
             s += (j > pos ? j - pos : 1);
         }
@@ -528,7 +507,7 @@ Text makeText(size_t n, size_t alphabet) {
     Text s;
     s.reserve(n);
     for (size_t i = 0; i < n; i++) {
-        s += (char32_t)('a' + rand() % alphabet);
+        s += (char)('a' + rand() % alphabet);
     }
     return s;
 }
@@ -576,14 +555,14 @@ void speedTest() {
     }
 
     cout << "Много повторов, образец aaa...ab:" << endl;
-    compare(Text(200000, 'a'), Text(999, 'a') + U"b");
+    compare(Text(200000, 'a'), Text(999, 'a') + "b");
 }
 
 void findText(const Text& clean) {
     string line;
     cout << "Введи подстроку для поиска с учётом регистра: ";
     getline(cin, line);
-    Text sub = converter.from_bytes(line);
+    Text sub = line;
     if (sub.empty()) {
         cout << "Пустой образец" << endl;
         return;
@@ -633,10 +612,6 @@ bool isPalindrome(Text s) {
 
 #ifndef WORD_TESTS
 int main() {
-#ifdef _WIN32
-    SetConsoleCP(CP_UTF8);
-    SetConsoleOutputCP(CP_UTF8);
-#endif
     Text clean;
     Words words;
     string choice, line;
@@ -648,8 +623,7 @@ int main() {
         cout << "Твой выбор: ";
         if (!getline(cin, choice) || choice == "0") break;
 
-        try {
-            if (choice == "1" || choice == "2") {
+        if (choice == "1" || choice == "2") {
                 Text text;
                 if (choice == "1") {
                     cout << "Вводи текст, в конце строки поставь точку:" << endl;
@@ -671,7 +645,7 @@ int main() {
             } else if (choice == "7") {
                 cout << "ИДЗ №7. Введи строку для проверки на палиндром: ";
                 getline(cin, line);
-                cout << (isPalindrome(converter.from_bytes(line)) ? "true" : "false") << endl;
+                cout << (isPalindrome(line) ? "true" : "false") << endl;
             } else if (choice != "3" && choice != "4" && choice != "5") {
                 cout << "Такого пункта нет" << endl;
             } else if (clean.empty()) {
@@ -708,7 +682,7 @@ int main() {
                     if (task == "0" || task == "3") {
                         cout << endl << "4.3. Какие буквы/цифры удалить? ";
                         getline(cin, line);
-                        printWords("Результат:", deleteChars(words, converter.from_bytes(line)));
+                        printWords("Результат:", deleteChars(words, line));
                     }
                     if (task == "0" || task == "4") printWords("4.4. Цифры заменены на буквы:", replaceDigits(words));
                     if (task == "0" || task == "5") printWords("4.5. Цифры в конце слов:", moveDigits(words));
@@ -716,9 +690,6 @@ int main() {
                     if (task == "0" || task == "7") cout << endl << "4.7. По колонкам:" << endl << columns(words);
                 }
             }
-        } catch (const range_error&) {
-            cout << "Ошибка кодировки. Используй UTF-8" << endl;
-        }
     }
     return 0;
 }
